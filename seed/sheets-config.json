@@ -1,0 +1,109 @@
+{
+  "configId": "configureSheets",
+  "entities": [
+    {
+      "id": "mapdata",
+      "source": null,
+      "target": null,
+      "actions": [],
+      "defaults": [],
+      "mappings": [],
+      "matching": {},
+      "conditions": [],
+      "validation": {
+        "jsonSchema": null,
+        "fieldValidation": false,
+        "submitValidation": false,
+        "submitValidationFunction": "async function validator(data = {\n  \"id\": \"\",\n  \"connectorId\": \"\",\n  \"sheets\": \"\"\n}) {\n    /**\n     * Asynchronous function to validate form data in a Formik-compatible format.\n     *\n     * @async\n     * @param {object|array} data - The form data to validate.\n     * @returns {Promise<object|array>} A promise resolving to validation errors.\n     *\n     * @example\n     * // Input: [{ field: \"\" }, { field: \"Valid\" }]\n     * // Output: [{ field: \"Field is required\" }]\n     */\n    try {\n      if (!data || (typeof data !== \"object\" && !Array.isArray(data))) {\n        return { general: \"Invalid data format\" };\n      }\n\n      return Array.isArray(data) ? [] : {};\n    } catch (error) {\n      return { general: \"Failed to validate the data\" };\n    }\n  };"
+      },
+      "customFields": [],
+      "configuration": {
+        "id": "mapdata",
+        "key": "",
+        "item": {
+          "id": "mapdata.item",
+          "key": "",
+          "type": "object",
+          "label": "",
+          "value": null,
+          "fields": [
+            {
+              "id": "mapdata.item.id",
+              "key": "id",
+              "type": "text",
+              "label": "",
+              "value": null,
+              "options": [],
+              "category": "required_default",
+              "defaultValue": []
+            },
+            {
+              "id": "mapdata.item.connectorId",
+              "key": "connectorId",
+              "type": "text",
+              "label": "",
+              "value": null,
+              "options": [],
+              "category": "required_default",
+              "defaultValue": []
+            },
+            {
+              "id": "mapdata.item.sheets",
+              "key": "sheets",
+              "item": {
+                "key": "",
+                "type": "text",
+                "label": null,
+                "value": null,
+                "options": [],
+                "category": null,
+                "defaultValue": null
+              },
+              "type": "array",
+              "label": "",
+              "value": null,
+              "options": [],
+              "category": "enum_choice",
+              "defaultValue": [],
+              "optionsSource": {
+                "mode": "picker",
+                "locked": false,
+                "fieldId": "mapdata.item.sheets",
+                "configId": "configureSheets",
+                "pageSize": null,
+                "dependsOn": [
+                  "mapdata.item.id",
+                  "mapdata.item.connectorId"
+                ],
+                "fileTypes": [
+                  "application/vnd.google-apps.spreadsheet"
+                ],
+                "pagination": "NONE",
+                "searchable": false,
+                "customSelector": "GOOGLE_FILES_PICKER"
+              }
+            }
+          ],
+          "options": [],
+          "category": "required_default",
+          "defaultValue": []
+        },
+        "type": "array",
+        "label": "",
+        "value": [
+          {
+            "id": "",
+            "sheets": [],
+            "connectorId": ""
+          }
+        ],
+        "options": [],
+        "category": "required_default",
+        "defaultValue": []
+      },
+      "integrationScope": null,
+      "targetSupportsCustomProperties": null,
+      "enableMultiConfigs": false
+    }
+  ]
+}

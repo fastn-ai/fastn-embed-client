@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "types": ["vite/client"],
+    "paths": {
+      "@fastn-ai/embed/headless": ["../fastn-platform/packages/embed/src/headless/index.ts"],
+      "@fastn-ai/embed/headless/react": ["../fastn-platform/packages/embed/src/headless/react/index.ts"],
+      "@fastn-ai/embed/headless/domain": ["../fastn-platform/packages/embed/src/headless/domain/index.ts"],
+      "@fastn-ai/embed/headless/pickers": ["../fastn-platform/packages/embed/src/headless/pickers/index.ts"]
+    }
+  },
+  "include": ["src", "vite.config.ts"]
+}
