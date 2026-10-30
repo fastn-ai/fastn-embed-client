@@ -13,7 +13,7 @@
  */
 
 import { useState } from "react";
-import { useWidgets, useInstallations, useConnections, useConnectors } from "@fastn-ai/embed/headless/react";
+import { useWidgets, useInstallations, useConnections, useConnectors, useConnect } from "@fastn-ai/embed/headless/react";
 import {
   describeSetupStatus,
   resolveSetupConnection,
@@ -21,7 +21,7 @@ import {
   groupHubDisplayItems,
   getLogoUrl,
 } from "@fastn-ai/embed/headless/domain";
-import type { Connector, Widget } from "@fastn-ai/embed/headless";
+import type { Connection, Connector, Widget } from "@fastn-ai/embed/headless";
 import { SetupPanel } from "./SetupPanel";
 import { btn, muted, row } from "./styles";
 
@@ -41,7 +41,35 @@ export function IntegrationList({
   const { data: connectors = [] } = useConnectors();
   const { data: installations = [] } = useInstallations();
   const { data: connections = [] } = useConnections();
+  // disconnect refreshes connections and installations itself, so every row's
+  // status updates without a manual invalidate. A failure lands in `error`.
+  const { disconnect, error: disconnectError } = useConnect();
   const [open, setOpen] = useState<{ widget: Widget; focus?: string; title: string } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const disconnectAll = async (
+    key: string,
+    live: Array<{ connector: Connector; connection: Connection }>,
+  ): Promise<void> => {
+    const names = live.map((l) => l.connector.name).join(", ");
+    // A connection belongs to the customer's account, not to this integration,
+    // so every other integration using the same account loses it too.
+    if (
+      !confirm(
+        `Disconnect ${names}? Every integration that uses this account stops working until it is connected again.`,
+      )
+    ) {
+      return;
+    }
+    setBusy(key);
+    try {
+      for (const l of live) await disconnect(l.connection.id);
+    } catch {
+      // Surfaced through disconnectError below.
+    } finally {
+      setBusy(null);
+    }
+  };
 
   if (isLoading) return <p style={muted}>Loading integrations…</p>;
   if (widgets.length === 0) return <p style={muted}>Nothing published to this customer yet.</p>;
@@ -53,6 +81,11 @@ export function IntegrationList({
 
   return (
     <>
+      {disconnectError && (
+        <div style={{ marginBottom: 12, padding: 8, background: "#fff5f5", border: "1px solid #f5c2c7", borderRadius: 6, fontSize: 12 }}>
+          {disconnectError.message}
+        </div>
+      )}
       <div style={{ display: "grid", gap: 24 }}>
         {groups.map((group) => (
           <section key={group.key}>
@@ -68,12 +101,17 @@ export function IntegrationList({
                   : connectors.filter((c) => widget.connectorIds.includes(c.id));
 
                 const pinned = mine.find((i) => i.status === "active")?.connections ?? {};
-                const connectedCount = deps.filter((c) =>
-                  resolveSetupConnection(
+                // The live connection each required app resolves to, by the
+                // hub's own rule. These are what the status counts and what
+                // Disconnect removes.
+                const live = deps.flatMap((c) => {
+                  const connection = resolveSetupConnection(
                     connections.filter((x) => x.connectorId === c.id),
                     pinned[c.slug],
-                  ),
-                ).length;
+                  );
+                  return connection ? [{ connector: c, connection }] : [];
+                });
+                const connectedCount = live.length;
 
                 const status = describeSetupStatus({
                   installationCount: mine.length,
@@ -103,6 +141,15 @@ export function IntegrationList({
                     >
                       {status.ctaIsManage ? "Manage" : "Connect"}
                     </button>
+                    {live.length > 0 && (
+                      <button
+                        disabled={busy === item.key}
+                        onClick={() => void disconnectAll(item.key, live)}
+                        style={btn("#fff", "#111")}
+                      >
+                        {busy === item.key ? "…" : "Disconnect"}
+                      </button>
+                    )}
                   </div>
                 );
               })}

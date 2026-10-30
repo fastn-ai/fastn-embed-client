@@ -7,7 +7,7 @@
  */
 
 import { useConnectors, useConnections, useFastnClient, useFastnCache } from "@fastn-ai/embed/headless/react";
-import { getLogoUrl } from "@fastn-ai/embed/headless/domain";
+import { getLogoUrl, resolveSetupConnection } from "@fastn-ai/embed/headless/domain";
 import type { Connector } from "@fastn-ai/embed/headless";
 import { useState } from "react";
 import { btn, muted, row } from "./styles";
@@ -50,10 +50,11 @@ export function ConnectorList({
 
       <div style={{ display: "grid", gap: 10 }}>
         {visible.map((c) => {
-          // Match on connector id; a customer can hold several connections for
-          // the same app, so this shows the first and the setup panel handles
-          // picking between them.
-          const existing = connections.find((x) => x.connectorId === c.id);
+          // Only a live connection counts, and among several for the same app
+          // the one the hub would use (the default first) — the same rule the
+          // hosted hub's app rows apply. A revoked or broken connection shows
+          // as "Not connected", so the button offers Connect, not Disconnect.
+          const existing = resolveSetupConnection(connections.filter((x) => x.connectorId === c.id));
           const logo = getLogoUrl(c.icon, c.domain);
           return (
             <div key={c.id} style={row}>
@@ -68,6 +69,13 @@ export function ConnectorList({
                 <button
                   disabled={busy === c.id}
                   onClick={async () => {
+                    if (
+                      !confirm(
+                        `Disconnect ${c.name}? Every integration that uses this account stops working until it is connected again.`,
+                      )
+                    ) {
+                      return;
+                    }
                     setBusy(c.id);
                     try {
                       await client.disconnect(existing.id);

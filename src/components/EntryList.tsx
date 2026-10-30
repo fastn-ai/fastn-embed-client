@@ -58,10 +58,15 @@ export function EntryList({
   // enableMultiConfigs on the step, carried through migration onto the entity.
   // False means this widget has exactly one configuration: no list, no adding.
   const multiConfig = data?.multiConfig ?? false;
+  // Widget templates ship one blank scaffold row with no id, and forking the
+  // template for this customer copies it. Every entries call addresses a row by
+  // id, so that row can never be opened, edited or deleted — listing it only
+  // offers a dead row. Rows the customer adds always get an id.
+  const rows = entries.filter((e) => e.id);
   // Unfiltered, purely to populate the picker with the connectors that
   // actually appear in this config.
   const { data: all } = useConfigEntriesWithMeta(configId, { entityId });
-  const allEntries = all?.entries ?? [];
+  const allEntries = (all?.entries ?? []).filter((e) => e.id);
   const connectorOptions = connectorsIn(allEntries);
   const [editing, setEditing] = useState<string | null>(initialEntryId ?? null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -126,7 +131,7 @@ export function EntryList({
           Rows
         </h4>
         <span style={{ ...muted, fontSize: 11, marginLeft: 8 }}>
-          {entries.length}
+          {rows.length}
           {active ? ` of ${allEntries.length}` : ""} in {configId}
         </span>
 
@@ -178,52 +183,43 @@ export function EntryList({
         </div>
       )}
 
-      {entries.length === 0 && (
-        <p style={muted}>{active ? `No rows for ${active} yet.` : "No rows yet."}</p>
+      {rows.length === 0 && (
+        <p style={muted}>
+          {active ? `No rows for ${active} yet.` : "No rows yet."} Use “+ Add row” to set one up.
+        </p>
       )}
 
       <div style={{ display: "grid", gap: 8 }}>
-        {entries.map((entry) => (
-          <div key={entry.id || "(unnamed)"}>
+        {rows.map((entry) => (
+          <div key={entry.id}>
             <div style={row}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 600, fontSize: 13, fontFamily: "ui-monospace, monospace" }}>
-                  {entry.id || <span style={muted}>(no id)</span>}
+                  {entry.id}
                 </div>
                 <div style={{ ...muted, fontSize: 12 }}>{summarise(entry)}</div>
               </div>
-              {/* Every entries call addresses a row by id, so a row that has
-                  none cannot be read, edited or deleted through this API. They
-                  come from widget templates that ship a blank scaffold row. */}
-              {entry.id ? (
-                <>
-                  <button
-                    onClick={() => setEditing(editing === entry.id ? null : entry.id)}
-                    style={btn("#fff", "#111")}
-                  >
-                    {editing === entry.id ? "Close" : "Configure"}
-                  </button>
-                  <button
-                    disabled={busy === entry.id}
-                    onClick={() =>
-                      void act(entry.id, async () => {
-                        await client.configs.entries.delete(configId, entry.id, entityId ? { entityId } : undefined);
-                        if (editing === entry.id) setEditing(null);
-                      })
-                    }
-                    style={btn("#fff", "#b3261e")}
-                  >
-                    {busy === entry.id ? "…" : "Delete"}
-                  </button>
-                </>
-              ) : (
-                <span style={{ ...muted, fontSize: 11, maxWidth: 260, textAlign: "right" }}>
-                  Template placeholder — no id to address it by. Use “Add row”.
-                </span>
-              )}
+              <button
+                onClick={() => setEditing(editing === entry.id ? null : entry.id)}
+                style={btn("#fff", "#111")}
+              >
+                {editing === entry.id ? "Close" : "Configure"}
+              </button>
+              <button
+                disabled={busy === entry.id}
+                onClick={() =>
+                  void act(entry.id, async () => {
+                    await client.configs.entries.delete(configId, entry.id, entityId ? { entityId } : undefined);
+                    if (editing === entry.id) setEditing(null);
+                  })
+                }
+                style={btn("#fff", "#b3261e")}
+              >
+                {busy === entry.id ? "…" : "Delete"}
+              </button>
             </div>
 
-            {entry.id && editing === entry.id && (
+            {editing === entry.id && (
               <EntryForm
                 configId={configId}
                 entryId={entry.id}
