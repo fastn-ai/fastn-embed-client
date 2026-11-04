@@ -14,50 +14,113 @@ import { ConnectorList } from "./components/ConnectorList";
 import { IntegrationList } from "./components/IntegrationList";
 import { ConnectDialog, credentialFieldsFor } from "./components/ConnectDialog";
 import { ActivityLog, ActivityRecorder, useActivityLog } from "./components/ActivityLog";
-import { btn } from "./components/styles";
-
-const FASTN_BASE_URL = import.meta.env.VITE_FASTN_BASE_URL ?? "http://localhost:3000";
-
-/**
- * Open this configuration row straight away.
- *
- * A config can hold several rows, each independently saved. Your own app
- * usually knows which one a given screen is about, so it names it here rather
- * than making the customer choose — the same thing the v1 test app did by
- * passing a fixed `configurationId` into its form. Leave it undefined to show
- * the list and let them pick.
- */
-const DEMO_ENTRY_ID: string | undefined = import.meta.env.VITE_FASTN_ENTRY_ID ?? "111";
-const TOKEN_ENDPOINT = import.meta.env.VITE_TOKEN_ENDPOINT ?? "http://localhost:8787/api/fastn-token";
+import { SettingsForm } from "./components/SettingsForm";
+import { btn, muted } from "./components/styles";
+import {
+  clearSettings,
+  type DemoSettings,
+  EMPTY_SETTINGS,
+  keyHint,
+  loadSettings,
+  pointProxyAt,
+  saveSettings,
+} from "./settings";
+import { requestToken } from "./token";
 
 /**
- * Ask your own backend for a token.
- *
- * Called on mount, and again whenever the client cannot recover a session on its
- * own. Returning a fresh token from here is what turns an expired session into a
- * silent reconnect instead of a broken screen — so it should hit an endpoint
- * that is always available, not one behind a login redirect.
+ * The browser only ever calls this page's own origin. The Worker forwards `/v1`
+ * and `/api/v1` to the chosen fastn deployment server-side, so a viewer's key
+ * works here without first registering this origin in its allowed origins.
  */
-async function getToken(): Promise<string> {
-  const res = await fetch(TOKEN_ENDPOINT, { method: "POST" });
-  if (!res.ok) throw new Error(`token endpoint returned ${res.status}`);
-  const { token } = (await res.json()) as { token: string };
-  return token;
+const BASE_URL = window.location.origin;
+
+const page: React.CSSProperties = { maxWidth: 880, margin: "0 auto", padding: 24, fontFamily: "system-ui, sans-serif" };
+
+/** Stored sessions are per deployment, tenant, user and key, so switching any of them never reuses a token. */
+function sessionKeyFor(s: DemoSettings): string {
+  return [s.fastnUrl, s.tenantId, s.userId, keyHint(s.apiKey)].join("|");
 }
 
 export default function App(): React.ReactElement {
-  const log = useActivityLog();
+  const [settings, setSettings] = useState<DemoSettings | null>(() => {
+    const stored = loadSettings();
+    if (stored) pointProxyAt(stored.fastnUrl);
+    return stored;
+  });
+  const [editing, setEditing] = useState(false);
+
+  if (!settings || editing) {
+    return (
+      <main style={page}>
+        <header style={{ marginBottom: 24 }}>
+          <h1 style={{ fontSize: 22, margin: 0 }}>Connect the demo to fastn</h1>
+          <p style={{ color: "#666", margin: "4px 0 0", fontSize: 14 }}>
+            Point it at a workspace with that workspace's API key, and at the
+            tenant to act for. The key stays in this browser and is only used to
+            mint a short-lived token for that tenant.
+          </p>
+        </header>
+        <SettingsForm
+          initial={settings ?? EMPTY_SETTINGS}
+          onSave={(next) => {
+            saveSettings(next);
+            setSettings(next);
+            setEditing(false);
+          }}
+          onCancel={settings ? () => setEditing(false) : undefined}
+        />
+      </main>
+    );
+  }
 
   return (
-    <FastnProvider baseUrl={FASTN_BASE_URL} getToken={getToken}>
+    <Session
+      key={sessionKeyFor(settings)}
+      settings={settings}
+      onEdit={() => setEditing(true)}
+      onSignOut={() => {
+        clearSettings();
+        setSettings(null);
+      }}
+    />
+  );
+}
+
+interface SessionProps {
+  settings: DemoSettings;
+  onEdit: () => void;
+  onSignOut: () => void;
+}
+
+function Session(props: SessionProps): React.ReactElement {
+  const log = useActivityLog();
+
+  /**
+   * Called on mount, and again whenever the client cannot recover a session on
+   * its own. Returning a fresh token from here is what turns an expired session
+   * into a silent reconnect instead of a broken screen — so it should hit an
+   * endpoint that is always available, not one behind a login redirect.
+   */
+  const getToken = useCallback(
+    () => requestToken(props.settings).then((s) => s.token),
+    [props.settings],
+  );
+
+  return (
+    <FastnProvider baseUrl={BASE_URL} getToken={getToken} sessionKey={sessionKeyFor(props.settings)}>
       <ActivityRecorder onEvent={log.record} />
-      <Shell entries={log.entries} />
+      <Shell entries={log.entries} {...props} />
     </FastnProvider>
   );
 }
 
 /** Inside the provider, so it can use the hooks. */
-function Shell({ entries }: { entries: ReturnType<typeof useActivityLog>["entries"] }): React.ReactElement {
+function Shell({
+  entries,
+  settings,
+  onEdit,
+  onSignOut,
+}: SessionProps & { entries: ReturnType<typeof useActivityLog>["entries"] }): React.ReactElement {
   const client = useFastnClient();
   const { invalidate } = useFastnCache();
   const [tab, setTab] = useState<"apps" | "integrations">("apps");
@@ -104,7 +167,7 @@ function Shell({ entries }: { entries: ReturnType<typeof useActivityLog>["entrie
   );
 
   return (
-    <main style={{ maxWidth: 880, margin: "0 auto", padding: 24, fontFamily: "system-ui, sans-serif" }}>
+    <main style={page}>
       <header style={{ marginBottom: 24 }}>
         <h1 style={{ fontSize: 22, margin: 0 }}>Integrations</h1>
         <p style={{ color: "#666", margin: "4px 0 0", fontSize: 14 }}>
@@ -112,6 +175,24 @@ function Shell({ entries }: { entries: ReturnType<typeof useActivityLog>["entrie
           auth and the OAuth popup.
         </p>
       </header>
+
+      <div
+        style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, marginBottom: 20, padding: "8px 12px", border: "1px solid #e5e5e5", borderRadius: 8, fontSize: 13 }}
+      >
+        <span>
+          Tenant <strong>{settings.tenantId}</strong>
+        </span>
+        {settings.userId && <span style={muted}>User {settings.userId}</span>}
+        <span style={muted}>Key {keyHint(settings.apiKey)}</span>
+        <span style={muted}>{new URL(settings.fastnUrl).host}</span>
+        <span style={{ flex: 1 }} />
+        <button onClick={onEdit} style={btn("#fff", "#111")}>
+          Change
+        </button>
+        <button onClick={onSignOut} style={btn("#fff", "#666")}>
+          Sign out
+        </button>
+      </div>
 
       {connectError && (
         <div
@@ -142,7 +223,7 @@ function Shell({ entries }: { entries: ReturnType<typeof useActivityLog>["entrie
       {tab === "apps" ? (
         <ConnectorList onConnect={startConnect} />
       ) : (
-        <IntegrationList onConnect={startConnect} initialEntryId={DEMO_ENTRY_ID} />
+        <IntegrationList onConnect={startConnect} initialEntryId={settings.entryId || undefined} />
       )}
 
       {connecting && (

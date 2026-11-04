@@ -11,37 +11,50 @@ It exists to answer one question: *what does using this actually look like?*
 ## Run it
 
 ```bash
-cp .env.example .env      # fill in FASTN_API_KEY and FASTN_CUSTOMER_ID
 npm install
 npm run dev
 ```
 
-Then open http://localhost:5180.
+Then open http://localhost:5180 and fill in the form. `npm run dev` runs the app
+and `worker/index.ts` together (the Cloudflare Vite plugin runs the Worker inside
+Vite), so local and deployed behave the same.
 
-`npm run dev` starts two things: a ~40-line Node token server on `:8787` and the
-Vite app on `:5180`. If either dies the other stops too and says which one went —
-running only half of this produces a page that loads and silently fails every
-request, which is not a state worth debugging. Run them separately with
-`npm run dev:server` and `npm run dev:web` if you want that split deliberately.
+### What the form asks for
 
-Forgot the `.env`? `npm run dev` tells you, rather than starting anyway.
+- **API key** — Settings → API keys in the fastn dashboard, made with the
+  **Embed backend** template. The key belongs to one workspace, so it decides
+  which org the demo acts in.
+- **Tenant ID** — the customer to act for: their fastn id, or your own
+  reference for them. Add a **Tenant name** and a tenant that does not exist yet
+  is created on first use.
+- **User ID**, **Configuration row ID** and **fastn API** are optional.
 
-### Getting the two values
+Saving mints a token first, so a wrong key or tenant fails on the form with
+fastn's own explanation. The settings stay in this browser: session storage, or
+local storage if you tick "Remember". **Change** and **Sign out** are at the top
+of the demo.
 
-- **`FASTN_API_KEY`** — Settings → API Keys in the fastn dashboard. Create a
-  **live** key.
-- **`FASTN_CUSTOMER_ID`** — the customer (end org) you want to act for. The
-  Widget Builder's Embed panel shows the id for whichever customer you select.
+### No allowed origins needed
 
-### The thing that will bite you first
+The page only calls its own origin. The Worker forwards `/v1/*` and `/api/v1/*`
+to the fastn deployment you picked, without the browser's `Origin`, so there is
+no CORS and no origin to register on the key first. The OAuth popup ends on this
+origin too (`/api/v1/embed/oauth-done`), which is why the Worker learns the
+deployment from a cookie rather than a header.
 
-If every request fails with a bare `Failed to fetch` and nothing appears in the
-network tab, it is CORS. The browser blocked the call before it left the page.
+Your own app can do the same, or call fastn directly and add its origin to the
+key's `allowedOrigins`.
 
-Add this app's origin (`http://localhost:5180`) to `allowedOrigins` on the API
-key that mints your tokens. A key with no origins is unrestricted, so this only
-happens once you have set them — and setting them is what makes a key safe to
-mint browser tokens from.
+## Deploy it
+
+```bash
+npm run deploy
+```
+
+That typechecks and runs `cf deploy`, which builds the app and the Worker and
+publishes both as one Cloudflare Worker. Sign in once with `npx cf auth login`;
+if your login can see several accounts, choose one with `CLOUDFLARE_ACCOUNT_ID`.
+The hosted copy holds no secrets: every viewer brings their own key.
 
 ## The shape to copy
 
@@ -62,16 +75,21 @@ whole organisation; anyone who reads it out of your JS bundle can act as every
 one of your customers. The browser only ever holds a short-lived token scoped to
 one customer, and the client rotates it silently.
 
-`server/token-server.mjs` is the whole backend. The only line that matters for
-security is where `endOrgId` comes from: **your session, never the request body.**
-Otherwise any caller can mint a token for any customer you have.
+`worker/index.ts` is the whole backend. In your app, the only line that matters
+for security is where `endOrgId` comes from: **your session, never the request
+body.** Otherwise any caller can mint a token for any customer you have.
+
+This demo deliberately breaks that rule: it takes the key and the tenant from
+the request body, so one hosted copy works with any workspace. That is safe here
+only because the key in the body is the caller's own. Do not copy it.
 
 ## What each file shows
 
 | File | Shows |
 |---|---|
-| `server/token-server.mjs` | The token exchange. The backend half, complete. |
+| `worker/index.ts` | The token exchange and the same-origin proxy. The backend half, complete. |
 | `src/App.tsx` | `FastnProvider` and the `getToken` callback. |
+| `src/components/SettingsForm.tsx` | The demo's own settings: key, tenant and user. |
 | `src/components/ConnectorList.tsx` | Connect and disconnect, both OAuth and credential auth types. |
 | `src/components/IntegrationList.tsx` | Installations and status, using the same rules the hosted hub uses. |
 | `src/components/SetupPanel.tsx` | Creating, configuring and deleting a setup. |
@@ -139,9 +157,9 @@ Each row is added, edited and deleted on its own through `configs.entries.*`.
 <IntegrationList onConnect={startConnect} initialEntryId="111" />
 ```
 
-`App.tsx` passes `VITE_FASTN_ENTRY_ID` (defaulting to `"111"`), which is the v2
+`App.tsx` passes the settings form's **Configuration row ID**, which is the v2
 shape of what the v1 test app did by handing a fixed `configurationId` to its
-configuration form.
+configuration form. Leave it empty to pick from the list.
 
 **Why rows and not one big form.** Saving a row calls
 `configs.entries.update(configId, entryId, { values })`, which touches that row

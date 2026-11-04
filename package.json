@@ -5,11 +5,10 @@
   "type": "module",
   "description": "A partner-style app built on @fastn-ai/embed/headless. Shows the token pattern, connect flows, and the shared domain rules.",
   "scripts": {
-    "dev": "node scripts/dev.mjs",
-    "dev:server": "node --env-file=.env server/token-server.mjs",
-    "dev:web": "vite",
+    "dev": "vite",
     "build": "tsc && vite build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "deploy": "tsc --noEmit && cf deploy"
   },
   "dependencies": {
     "@fastn-ai/embed": "^0.5.1",
@@ -17,11 +16,13 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.0-beta.v.0",
     "@types/node": "^22.20.5",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
-    "@vitejs/plugin-react": "^4.3.4",
+    "@vitejs/plugin-react": "^5.2.0",
+    "cf": "^1.0.0-beta.27",
     "typescript": "^5.7.3",
-    "vite": "^6.1.0"
+    "vite": "^7.3.7"
   }
 }
