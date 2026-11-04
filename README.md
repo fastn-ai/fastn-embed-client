@@ -1,9 +1,10 @@
 # fastn client demo
 
 A partner-style integrations screen built entirely on
-[`@fastn-ai/embed/headless`](../../packages/embed). No iframe, no fastn CSS, no fastn
-components — every pixel here is ordinary React you could replace with your own
-design system without touching the fastn wiring.
+[`@fastn-ai/embed/headless`](https://www.npmjs.com/package/@fastn-ai/embed), installed
+from npm like any partner would. No iframe, no fastn CSS, no fastn components —
+every pixel here is ordinary React you could replace with your own design system
+without touching the fastn wiring.
 
 It exists to answer one question: *what does using this actually look like?*
 
@@ -198,11 +199,10 @@ in the demo and re-reading the template.
 
 ## Adapting it
 
-Delete the `resolve.alias` block in `vite.config.ts` and the `paths` block in
-`tsconfig.json`, then `npm install @fastn-ai/embed`. Those blocks exist only
-because this demo lives inside the fastn monorepo and points at the SDK source,
-which means it breaks the moment the SDK's API changes — deliberately, so an
-example that has gone stale cannot look fine.
+The SDK is the published `@fastn-ai/embed` package — `npm install @fastn-ai/embed`
+in your own app is the whole setup. There is no separate headless package: the
+client is subpaths of the same install (`/headless`, `/headless/react`,
+`/headless/domain`, `/headless/pickers`), and nothing loads unless imported.
 
 Everything else is yours to replace: the inline styles, the layout, the copy.
 The fastn parts are the provider, the hooks, and the domain helpers.

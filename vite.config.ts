@@ -1,16 +1,5 @@
 import { defineConfig, type ProxyOptions } from "vite";
 import react from "@vitejs/plugin-react";
-import path from "node:path";
-
-// The demo resolves the SDK from the workspace SOURCE rather than from npm.
-// Two reasons: this version is not published yet, and pointing at source means
-// this app breaks the moment the SDK's API changes — which is exactly what we
-// want from an example that is supposed to stay correct.
-//
-// A real partner deletes this whole `resolve` block and runs
-// `npm install @fastn-ai/embed`. There is no separate headless package: the
-// client is subpaths of the same install.
-const sdk = path.resolve(__dirname, "../fastn-platform/packages/embed/src/headless");
 
 const fastn: ProxyOptions = {
   target: process.env.VITE_PROXY_TARGET ?? "https://api.fastn.dev",
@@ -27,14 +16,6 @@ const fastn: ProxyOptions = {
 
 export default defineConfig({
   plugins: [react()],
-  resolve: {
-    alias: {
-      "@fastn-ai/embed/headless/react": path.join(sdk, "react/index.ts"),
-      "@fastn-ai/embed/headless/domain": path.join(sdk, "domain/index.ts"),
-      "@fastn-ai/embed/headless/pickers": path.join(sdk, "pickers/index.ts"),
-      "@fastn-ai/embed/headless": path.join(sdk, "index.ts"),
-    },
-  },
   server: {
     port: 5180,
     // Everything the SDK calls lives under /v1 (and the OAuth return under
